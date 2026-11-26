@@ -39,7 +39,7 @@ open class PublishArtifactsTask @Inject constructor(
     private var nameStyle: List<NameSegment>? = null
 
     private fun loadConfig() {
-        val pluginExtension = project.extensions.findByType<AndroidArtifactsPublishExtension>()
+        val pluginExtension = extensions.findByType<AndroidArtifactsPublishExtension>()
         if (pluginExtension != null) {
             if (pluginExtension.outputDir != null) {
                 outputDirectoryPath = pluginExtension.outputDir!!
