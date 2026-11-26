@@ -1,10 +1,9 @@
 package tools.release
 
-import org.gradle.api.Project
 import tools.release.text.NameSegment
 
 
-abstract class AndroidArtifactsPublishExtension(project: Project) {
+abstract class AndroidArtifactsPublishExtension {
 
     /**
      * target output directory path

@@ -11,7 +11,7 @@ class AndroidArtifactsPublishPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         target.plugins.findPlugin(ANDROID_GRADLE_PLUGIN)
             ?: throw RuntimeException("Application Android Gradle Plugin (com.android.application) not exists!")
-        target.extensions.create(Constants.EXTENSION, AndroidArtifactsPublishExtension::class.java, target)
+        target.extensions.create(Constants.EXTENSION, AndroidArtifactsPublishExtension::class.java)
     }
 
     companion object {
