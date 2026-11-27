@@ -16,6 +16,7 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.findByType
 import tools.release.file.assureDir
 import tools.release.file.hashValidationFile
+import tools.release.git.getGitHash
 import tools.release.text.NameGenerator
 import tools.release.text.NameSegment
 import tools.release.text.canonicalName
@@ -32,9 +33,9 @@ open class PublishArtifactsTask @Inject constructor(
         description = "Publish Artifacts to target directory"
     }
 
-    private var outputDirectoryPath: String = Default.outputDir
+    private var outputDirectoryPath: String = Constants.DEFAULT_PRODUCTS_DIR
 
-    private var hashAlgorithm: Set<String> = Default.hashAlgorithm
+    private var hashAlgorithm: Set<String> = Default.HashAlgorithm
 
     private var nameStyle: List<NameSegment>? = null
 
@@ -51,7 +52,7 @@ open class PublishArtifactsTask @Inject constructor(
                 if (!pluginExtension.nameStyle.isNullOrEmpty()) {
                     pluginExtension.nameStyle!!
                 } else {
-                    Default.nameStyle(project, variant.buildType == "debug")
+                    Default.nameStyle(variant.buildType == "debug") { project.providers.getGitHash(true) }
                 }
         }
     }

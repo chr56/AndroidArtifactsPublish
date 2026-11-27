@@ -1,23 +1,19 @@
 /*
- *  Copyright (c) 2022~2024 chr_56
+ *  Copyright (c) 2022~2026 chr_56
  */
 
 package tools.release
 
-import org.gradle.api.Project
-import tools.release.git.getGitHash
 import tools.release.text.NameSegment
 
 object Default {
 
-    const val outputDir: String = Constants.DEFAULT_PRODUCTS_DIR
+    val HashAlgorithm: Set<String> get() = setOf("SHA-1", "SHA-256")
 
-    val hashAlgorithm: Set<String> = setOf("SHA-1", "SHA-256")
-
-    fun nameStyle(project: Project, debugRelease: Boolean): List<NameSegment> =
+    internal fun nameStyle(debugRelease: Boolean, gitHash: () -> String?): List<NameSegment> =
         if (!debugRelease) {
             listOf(NameSegment.VersionName)
         } else {
-            listOf(NameSegment.VersionName, NameSegment.GitHash(project.providers.getGitHash(true) ?: "na"), NameSegment.Time)
+            listOf(NameSegment.VersionName, NameSegment.GitHash(gitHash()?.trim() ?: "na"), NameSegment.Time)
         }
 }
