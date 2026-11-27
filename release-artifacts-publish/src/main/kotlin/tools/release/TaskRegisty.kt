@@ -9,6 +9,17 @@ import org.gradle.api.tasks.TaskContainer
 import tools.release.text.canonicalName
 
 /**
+ * Java compatible fallback
+ * @see [TaskContainer.registerPublishTask]
+ */
+@JvmName("RegisterPublishTask")
+fun registerPublishTask(
+    tasks: TaskContainer,
+    name: String,
+    variant: ApplicationVariant,
+) = tasks.registerPublishTask(name, variant)
+
+/**
  * register PublishArtifactsTask for specific ApplicationVariant
  * @param name generic name for artifacts. It would be the prefix of all output
  * @param variant target [ApplicationVariant] that needs registering
@@ -25,14 +36,3 @@ fun TaskContainer.registerPublishTask(
         dependsOn("assemble$variantName")
     }
 }
-
-/**
- * Java fallback
- * @see [TaskContainer.registerPublishTask]
- */
-@JvmName("RegisterPublishTask")
-fun registerPublishTask(
-    tasks: TaskContainer,
-    name: String,
-    variant: ApplicationVariant,
-) = tasks.registerPublishTask(name, variant)
