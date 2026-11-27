@@ -6,6 +6,8 @@ package tools.release
 
 import com.android.build.api.variant.ApplicationVariant
 import org.gradle.api.tasks.TaskContainer
+import org.gradle.kotlin.dsl.findByType
+import tools.release.PublishArtifactsTask.Companion.loadConfig
 import tools.release.text.canonicalName
 
 /**
@@ -33,6 +35,8 @@ fun TaskContainer.registerPublishTask(
         "publish$variantName", PublishArtifactsTask::class.java,
         name, variant
     ).configure {
+        val extension = project.extensions.findByType<AndroidArtifactsPublishExtension>()
+        loadConfig(this, extension, variant)
         dependsOn("assemble$variantName")
     }
 }

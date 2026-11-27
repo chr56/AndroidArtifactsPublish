@@ -11,9 +11,12 @@ import com.android.build.api.variant.BuiltArtifacts
 import com.android.build.api.variant.BuiltArtifactsLoader
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.Directory
+import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFile
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.SetProperty
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
-import org.gradle.kotlin.dsl.findByType
 import tools.release.file.assureDir
 import tools.release.file.hashValidationFile
 import tools.release.git.getGitHash
@@ -24,7 +27,7 @@ import tools.release.zip.gzip
 import java.io.File
 import javax.inject.Inject
 
-open class PublishArtifactsTask @Inject constructor(
+abstract class PublishArtifactsTask @Inject constructor(
     private val name: String,
     private val variant: ApplicationVariant,
 ) : DefaultTask() {
@@ -33,37 +36,17 @@ open class PublishArtifactsTask @Inject constructor(
         description = "Publish Artifacts to target directory"
     }
 
-    private var outputDirectoryPath: String = Constants.DEFAULT_PRODUCTS_DIR
+    @get:Internal
+    abstract val outputDirectory: DirectoryProperty
 
-    private var hashAlgorithm: Set<String> = Default.HashAlgorithm
+    @get:Internal
+    abstract val hashAlgorithm: SetProperty<String>
 
-    private var nameStyle: List<NameSegment>? = null
-
-    private fun loadConfig() {
-        val pluginExtension = extensions.findByType<AndroidArtifactsPublishExtension>()
-        if (pluginExtension != null) {
-            if (pluginExtension.outputDir != null) {
-                outputDirectoryPath = pluginExtension.outputDir!!
-            }
-            if (!pluginExtension.hashAlgorithm.isNullOrEmpty()) {
-                hashAlgorithm = pluginExtension.hashAlgorithm!!
-            }
-            nameStyle =
-                if (!pluginExtension.nameStyle.isNullOrEmpty()) {
-                    pluginExtension.nameStyle!!
-                } else {
-                    Default.nameStyle(variant.buildType == "debug") { project.providers.getGitHash(true) }
-                }
-        }
-    }
+    @get:Internal
+    abstract val nameStyle: ListProperty<NameSegment>
 
     @TaskAction
     fun publish() {
-        loadConfig()
-        collect()
-    }
-
-    private fun collect() {
         val loader: BuiltArtifactsLoader = variant.artifacts.getBuiltArtifactsLoader()
         val apkDirectory: Directory = variant.artifacts.get(SingleArtifact.APK).get()
         val mappingFile: RegularFile? = variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE).orNull
@@ -74,7 +57,7 @@ open class PublishArtifactsTask @Inject constructor(
             return
         }
 
-        val outputDir = File(project.rootDir, outputDirectoryPath).also { it.mkdirs() }
+        val outputDir = outputDirectory.asFile.get()
         val destinationDir: File = File(outputDir, variant.canonicalName).assureDir()
 
         exportArtifact(
@@ -82,13 +65,32 @@ open class PublishArtifactsTask @Inject constructor(
             builtApkArtifacts.elements,
             mappingFile,
             name,
-            nameStyle!!,
+            nameStyle.get(),
             destinationDir,
-            hashAlgorithm,
+            hashAlgorithm.get(),
         )
     }
 
     companion object {
+
+        internal fun loadConfig(
+            task: PublishArtifactsTask,
+            extension: AndroidArtifactsPublishExtension?,
+            variant: ApplicationVariant,
+        ) {
+            val outputDirectoryPath = extension?.outputDir ?: Constants.DEFAULT_PRODUCTS_DIR
+            task.outputDirectory.set(
+                File(task.project.rootDir, outputDirectoryPath)
+            )
+            task.hashAlgorithm.convention(
+                extension?.hashAlgorithm?.takeIf { it.isNotEmpty() } ?: Default.HashAlgorithm
+            )
+            task.nameStyle.convention(
+                extension?.nameStyle?.takeIf { it.isNotEmpty() }
+                    ?: Default.nameStyle(variant.buildType == "debug") { task.project.providers.getGitHash(true) }
+            )
+        }
+
         private fun exportArtifact(
             variant: ApplicationVariant,
             artifacts: Collection<BuiltArtifact>,
