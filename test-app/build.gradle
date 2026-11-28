@@ -1,0 +1,31 @@
+plugins {
+    alias(libs.plugins.androidGradlePlugin)
+    id("io.github.chr56.tools.release")
+}
+
+android {
+    namespace "example.review"
+
+    compileSdk 36
+    buildToolsVersion = "37.0.0"
+
+    defaultConfig {
+        minSdk 24
+        versionCode 1
+        versionName providers.gradleProperty("fixtureVersion").getOrElse("1")
+    }
+
+    lint {
+        checkReleaseBuilds false
+    }
+}
+
+androidPublish {
+    hashAlgorithm = ["SHA-256"]
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        tools.release.TaskRegistyKt.RegisterPublishTask(tasks, "App", variant)
+    }
+}
