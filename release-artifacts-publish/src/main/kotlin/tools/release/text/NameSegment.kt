@@ -4,23 +4,20 @@
 
 package tools.release.text
 
-import com.android.build.api.variant.ApplicationVariant
 import com.android.build.api.variant.BuiltArtifact
 import com.android.build.api.variant.FilterConfiguration
 
 sealed class NameSegment(val code: Char) {
-    abstract fun produce(variant: ApplicationVariant, artifact: BuiltArtifact?): CharSequence?
+
+    internal abstract fun produce(variantName: String, artifact: BuiltArtifact?, variantVersionName: () -> String?): CharSequence?
 
     data object VersionName : NameSegment('V') {
-        override fun produce(variant: ApplicationVariant, artifact: BuiltArtifact?): CharSequence? {
-            val versionNameFromBuiltArtifact = artifact?.versionName
-            val versionNameFromVariant = variant.outputs.mapNotNull { it.versionName.orNull }.commonPrefix()
-            return versionNameFromBuiltArtifact ?: versionNameFromVariant
-        }
+        override fun produce(variantName: String, artifact: BuiltArtifact?, variantVersionName: () -> String?): CharSequence? =
+            artifact?.versionName ?: variantVersionName()
     }
 
     data object Abi : NameSegment('A') {
-        override fun produce(variant: ApplicationVariant, artifact: BuiltArtifact?): CharSequence? {
+        override fun produce(variantName: String, artifact: BuiltArtifact?, variantVersionName: () -> String?): CharSequence? {
             if (artifact == null) return null
             val abiList =
                 artifact.filters
@@ -31,15 +28,20 @@ sealed class NameSegment(val code: Char) {
     }
 
     data object Favor : NameSegment('F') {
-        override fun produce(variant: ApplicationVariant, artifact: BuiltArtifact?): CharSequence =
-            variant.canonicalName
+
+        override fun produce(variantName: String, artifact: BuiltArtifact?, variantVersionName: () -> String?): CharSequence =
+            variantName
     }
 
     data object Time : NameSegment('T') {
-        override fun produce(variant: ApplicationVariant, artifact: BuiltArtifact?): CharSequence = currentTimeString
+
+        override fun produce(variantName: String, artifact: BuiltArtifact?, variantVersionName: () -> String?): CharSequence =
+            currentTimeString
     }
 
     class GitHash(val hash: String) : NameSegment('h') {
-        override fun produce(variant: ApplicationVariant, artifact: BuiltArtifact?): CharSequence = hash
+
+        override fun produce(variantName: String, artifact: BuiltArtifact?, variantVersionName: () -> String?): CharSequence =
+            hash
     }
 }

@@ -7,7 +7,6 @@ package tools.release
 import com.android.build.api.variant.ApplicationVariant
 import org.gradle.api.tasks.TaskContainer
 import org.gradle.kotlin.dsl.findByType
-import tools.release.PublishArtifactsTask.Companion.loadConfig
 import tools.release.text.canonicalName
 
 /**
@@ -31,12 +30,9 @@ fun TaskContainer.registerPublishTask(
     variant: ApplicationVariant,
 ) {
     val variantName: String = variant.canonicalName
-    register(
-        "publish$variantName", PublishArtifactsTask::class.java,
-        name, variant
-    ).configure {
+    register("publish$variantName", PublishArtifactsTask::class.java) {
         val extension = project.extensions.findByType<AndroidArtifactsPublishExtension>()
-        loadConfig(this, extension, variant)
+        PublishArtifactsTask.configuration(this, extension, name, variant)
         dependsOn("assemble$variantName")
     }
 }

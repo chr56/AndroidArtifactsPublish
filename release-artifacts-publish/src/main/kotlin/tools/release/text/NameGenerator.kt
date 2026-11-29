@@ -4,29 +4,30 @@
 
 package tools.release.text
 
-import com.android.build.api.variant.ApplicationVariant
 import com.android.build.api.variant.BuiltArtifact
+import org.gradle.api.provider.Provider
 
 object NameGenerator {
 
-    fun generateApkName(
+    internal fun generateApkName(
         name: String,
-        variant: ApplicationVariant,
+        variantName: String,
+        versionName: Provider<String>,
         artifact: BuiltArtifact,
         style: List<NameSegment>,
-    ): String = "${name}_${generate(style, variant, artifact)}"
+    ): String = "${name}_${generate(style, variantName, versionName, artifact)}"
 
-
-    fun generateMappingName(
+    internal fun generateMappingName(
         name: String,
-        variant: ApplicationVariant,
+        variantName: String,
+        versionName: Provider<String>,
         style: List<NameSegment>,
-    ): String = "${name}_mapping_${generate(style, variant)}"
+    ): String = "${name}_mapping_${generate(style, variantName, versionName)}"
 
     private fun generate(
         style: List<NameSegment>,
-        variant: ApplicationVariant,
+        variantName: String,
+        versionName: Provider<String>,
         artifact: BuiltArtifact? = null,
-        separator: CharSequence = "_",
-    ): String = style.mapNotNull { it.produce(variant, artifact) }.joinToString(separator)
+    ): String = style.mapNotNull { it.produce(variantName, artifact) { versionName.orNull } }.joinToString("_")
 }
