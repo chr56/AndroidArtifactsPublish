@@ -1,33 +1,31 @@
 /*
- *  Copyright (c) 2022~2024 chr_56
+ *  Copyright (c) 2022~2026 chr_56
  */
 
 package tools.release.text
 
 import com.android.build.api.variant.BuiltArtifact
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 
-object NameGenerator {
 
-    internal fun generateApkName(
-        name: String,
-        variantName: String,
-        versionName: Provider<String>,
-        artifact: BuiltArtifact,
-        style: List<NameSegment>,
-    ): String = "${name}_${generate(style, variantName, versionName, artifact)}"
+class NameGenerator(
+    val artifactName: Property<String>,
+    val segments: ListProperty<NameSegment>,
+    val variantName: Provider<String>,
+    val variantVersionName: Provider<String>,
+) {
 
-    internal fun generateMappingName(
-        name: String,
-        variantName: String,
-        versionName: Provider<String>,
-        style: List<NameSegment>,
-    ): String = "${name}_mapping_${generate(style, variantName, versionName)}"
+    internal fun generateApkName(artifact: BuiltArtifact): String =
+        "${artifactName.get()}_${generate(artifact)}"
 
-    private fun generate(
-        style: List<NameSegment>,
-        variantName: String,
-        versionName: Provider<String>,
-        artifact: BuiltArtifact? = null,
-    ): String = style.mapNotNull { it.produce(variantName, artifact) { versionName.orNull } }.joinToString("_")
+    internal fun generateMappingName(): String =
+        "${artifactName.get()}_mapping_${generate(null)}"
+
+    private fun generate(artifact: BuiltArtifact? = null): String {
+        return segments.get().mapNotNull {
+            it.produce(variantName.get(), artifact) { variantVersionName.orNull }
+        }.joinToString("_")
+    }
 }

@@ -12,7 +12,6 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
-import org.gradle.api.provider.Provider
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
@@ -59,20 +58,19 @@ abstract class PublishArtifactsTask : DefaultTask() {
             return
         }
 
+        val nameGenerator = NameGenerator(artifactName, nameStyle, metadata.variantName, metadata.variantVersionName)
+
         val variantName: String = metadata.variantName.get()
         val destinationDir: File = File(outputDirectory.asFile.get(), variantName).assureDir()
-        val variantVersionName = metadata.variantVersionName
 
-        val mappingFile = metadata.mappingFile.orNull?.asFile
         val builtArtifacts = builtApkArtifacts.elements
+        val mappingFile = metadata.mappingFile.orNull?.asFile
+
         exportArtifact(
-            variantName,
-            variantVersionName,
+            nameGenerator,
+            destinationDir,
             builtArtifacts,
             mappingFile,
-            artifactName.get(),
-            nameStyle.get(),
-            destinationDir,
             hashAlgorithm.get(),
         )
     }
@@ -120,19 +118,16 @@ abstract class PublishArtifactsTask : DefaultTask() {
         }
 
         private fun exportArtifact(
-            variantName: String,
-            variantVersionName: Provider<String>,
+            generator: NameGenerator,
+            destinationDir: File,
             artifacts: Collection<BuiltArtifact>,
             mapping: File?,
-            artifactName: String,
-            nameStyle: List<NameSegment>,
-            destinationDir: File,
             enabledHashAlgorithm: Collection<String>,
             overwrite: Boolean = true,
         ) {
 
             for (artifact in artifacts) {
-                val apkName = NameGenerator.generateApkName(artifactName, variantName, variantVersionName, artifact, nameStyle)
+                val apkName = generator.generateApkName(artifact)
                 val destination = File(destinationDir, "$apkName.apk")
                 val file = File(artifact.outputFile)
                 file.copyTo(destination, overwrite)
@@ -143,7 +138,7 @@ abstract class PublishArtifactsTask : DefaultTask() {
             }
 
             if (mapping != null && mapping.exists()) {
-                val mappingName = NameGenerator.generateMappingName(artifactName, variantName, variantVersionName, nameStyle)
+                val mappingName = generator.generateMappingName()
                 val destination = File(destinationDir, "$mappingName.txt.gz")
                 val file = mapping.gzip()
                 file.copyTo(destination, overwrite)
