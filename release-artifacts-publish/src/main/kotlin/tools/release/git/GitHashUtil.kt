@@ -13,14 +13,16 @@ import org.gradle.process.ExecSpec
     ReplaceWith("providers.getGitHash(shortHash)")
 )
 fun Project.getGitHash(shortHash: Boolean, rev: String = "HEAD"): String? =
-    providers.exec {
-        runGitRevParse(shortHash, rev)
-    }.standardOutput.asText?.get()
+    providers.getGitHash(shortHash, rev)
 
 fun ProviderFactory.getGitHash(shortHash: Boolean, rev: String = "HEAD"): String? =
-    exec {
-        runGitRevParse(shortHash, rev)
-    }.standardOutput.asText?.get()
+    try {
+        exec {
+            runGitRevParse(shortHash, rev)
+        }.standardOutput.asText.orNull
+    } catch (_: Exception) {
+        null
+    }
 
 internal fun ExecSpec.runGitRevParse(shortHash: Boolean, rev: String = "HEAD") {
     if (shortHash) {
