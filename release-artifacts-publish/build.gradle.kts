@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.gradlePluginPublish)
 }
 
-version = "0.1.7"
+version = "0.1.7.1"
 group = "io.github.chr56"
 
 
