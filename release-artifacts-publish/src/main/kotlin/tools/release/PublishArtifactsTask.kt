@@ -8,6 +8,7 @@ import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.ApplicationVariant
 import com.android.build.api.variant.BuiltArtifact
 import com.android.build.api.variant.BuiltArtifacts
+import com.android.build.api.variant.Variant
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.ListProperty
@@ -48,31 +49,59 @@ abstract class PublishArtifactsTask : DefaultTask() {
     @get:Nested
     abstract val variantMetadata: Property<VariantMetadata>
 
+    @get:Nested
+    abstract val variantArtifactMetadata: Property<VariantArtifactMetadata>
+
     @TaskAction
     fun publish() {
-        val metadata = variantMetadata.get()
-
-        val builtApkArtifacts: BuiltArtifacts? = metadata.builtArtifactsLoader.get().load(metadata.apkDirectory.get())
-        if (builtApkArtifacts == null) {
-            println("No apks generated!")
-            return
-        }
-
+        val metadata = variantMetadata.orNull ?: return
         val nameGenerator = NameGenerator(artifactName, nameStyle, metadata.variantName, metadata.variantVersionName)
+
+        val artifactMetadata = variantArtifactMetadata.orNull ?: return
+        val loader = artifactMetadata.builtArtifactsLoader.orNull ?: return
 
         val variantName: String = metadata.variantName.get()
         val destinationDir: File = File(outputDirectory.asFile.get(), variantName).assureDir()
+        val enabledHashAlgorithm: Set<String> = hashAlgorithm.orNull ?: emptySet()
 
-        val builtArtifacts = builtApkArtifacts.elements
-        val mappingFile = metadata.mappingFile.orNull?.asFile
+        val apkDirectory = artifactMetadata.apkDirectory.orNull
+        if (apkDirectory != null) {
+            val artifacts: BuiltArtifacts? = loader.load(apkDirectory)
+            if (artifacts != null) {
+                exportApks(
+                    nameGenerator, destinationDir,
+                    artifacts.elements,
+                    enabledHashAlgorithm,
+                )
+            }
+        }
 
-        exportArtifact(
-            nameGenerator,
-            destinationDir,
-            builtArtifacts,
-            mappingFile,
-            hashAlgorithm.get(),
-        )
+        val mappingFile = artifactMetadata.mappingFile.orNull?.asFile
+        if (mappingFile != null) {
+            exportCompressedFile(
+                nameGenerator, destinationDir,
+                Constants.ARTIFACT_MAPPING, mappingFile,
+                emptySet(),
+            )
+        }
+
+        val aarFile = artifactMetadata.aarFile.orNull?.asFile
+        if (aarFile != null) {
+            exportFile(
+                nameGenerator, destinationDir,
+                Constants.ARTIFACT_AAR, aarFile,
+                emptySet(),
+            )
+        }
+
+//        val bundleFile = artifactMetadata.bundleFile.orNull?.asFile
+//        if (bundleFile != null) {
+//            exportFile(
+//                nameGenerator, destinationDir,
+//                Constants.ARTIFACT_BUNDLE, bundleFile,
+//                enabledHashAlgorithm
+//            )
+//        }
     }
 
     companion object {
@@ -81,7 +110,7 @@ abstract class PublishArtifactsTask : DefaultTask() {
             task: PublishArtifactsTask,
             extension: AndroidArtifactsPublishExtension?,
             artifactName: String,
-            variant: ApplicationVariant,
+            variant: Variant,
         ) = with(task.project) {
             val outputDirectoryPath = extension?.outputDir ?: Constants.DEFAULT_PRODUCTS_DIR
             task.artifactName.set(artifactName)
@@ -98,34 +127,40 @@ abstract class PublishArtifactsTask : DefaultTask() {
             task.variantMetadata.set(
                 objects.newInstance(VariantMetadata::class.java).apply {
                     variantName.set(variant.canonicalName)
-                    applicationId.set(variant.applicationId)
                     namespace.set(variant.namespace)
-
-                    val variantVersionNames = objects.listProperty(String::class.java).empty()
-                    for (output in variant.outputs) {
-                        // to avoid breaking Gradle Configuration Cache for devived lazy providers
-                        variantVersionNames.addAll(
-                            output.versionName.map { listOf(it) }.orElse(emptyList())
-                        )
+                    if (variant is ApplicationVariant) {
+                        applicationId.set(variant.applicationId)
+                        val variantVersionNames = objects.listProperty(String::class.java).empty()
+                        for (output in variant.outputs) {
+                            // to avoid breaking Gradle Configuration Cache for devived lazy providers
+                            variantVersionNames.addAll(
+                                output.versionName.map { listOf(it) }.orElse(emptyList())
+                            )
+                        }
+                        variantVersionName.set(variantVersionNames.map { it.commonPrefix() })
                     }
-                    variantVersionName.set(variantVersionNames.map { it.commonPrefix() })
-
+                }
+            )
+            task.variantArtifactMetadata.set(
+                objects.newInstance(VariantArtifactMetadata::class.java).apply {
+                    linkedVariantName.set(variant.canonicalName)
                     builtArtifactsLoader.set(variant.artifacts.getBuiltArtifactsLoader())
+
                     apkDirectory.set(variant.artifacts.get(SingleArtifact.APK))
                     mappingFile.set(variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE))
+                    bundleFile.set(variant.artifacts.get(SingleArtifact.BUNDLE))
+                    aarFile.set(variant.artifacts.get(SingleArtifact.AAR))
                 }
             )
         }
 
-        private fun exportArtifact(
+        private fun exportApks(
             generator: NameGenerator,
             destinationDir: File,
             artifacts: Collection<BuiltArtifact>,
-            mapping: File?,
             enabledHashAlgorithm: Collection<String>,
             overwrite: Boolean = true,
         ) {
-
             for (artifact in artifacts) {
                 val apkName = generator.generateApkName(artifact)
                 val destination = File(destinationDir, "$apkName.apk")
@@ -136,12 +171,43 @@ abstract class PublishArtifactsTask : DefaultTask() {
                 }
                 notify(destination)
             }
+        }
 
-            if (mapping != null && mapping.exists()) {
-                val mappingName = generator.generateMappingName()
-                val destination = File(destinationDir, "$mappingName.txt.gz")
-                val file = mapping.gzip()
+        private fun exportFile(
+            generator: NameGenerator,
+            destinationDir: File,
+            type: String,
+            file: File,
+            enabledHashAlgorithm: Collection<String>,
+            overwrite: Boolean = true,
+        ) {
+            if (file.exists()) {
+                val name = generator.generateNameFor(type)
+                val destination = File(destinationDir, name)
                 file.copyTo(destination, overwrite)
+                for (algorithm in enabledHashAlgorithm) {
+                    destination.hashValidationFile(algorithm)
+                }
+                notify(destination)
+            }
+        }
+
+        private fun exportCompressedFile(
+            generator: NameGenerator,
+            destinationDir: File,
+            type: String,
+            file: File,
+            enabledHashAlgorithm: Collection<String>,
+            overwrite: Boolean = true,
+        ) {
+            if (file.exists()) {
+                val name = generator.generateNameFor(type)
+                val destination = File(destinationDir, "$name.gz")
+                val compressed = file.gzip()
+                compressed.copyTo(destination, overwrite)
+                for (algorithm in enabledHashAlgorithm) {
+                    destination.hashValidationFile(algorithm)
+                }
                 notify(destination)
             }
         }

@@ -4,7 +4,7 @@
 
 package tools.release.text
 
-import com.android.build.api.variant.ApplicationVariant
+import com.android.build.api.variant.Component
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -17,7 +17,7 @@ fun String.shiftFirstLetter(): String {
     return this[0].uppercaseChar() + this.substring(1)
 }
 
-val ApplicationVariant.canonicalName: String get() = name.shiftFirstLetter()
+val Component.canonicalName: String get() = name.shiftFirstLetter()
 
 internal fun Collection<String>.commonPrefix(): String? {
     if (isEmpty()) return null

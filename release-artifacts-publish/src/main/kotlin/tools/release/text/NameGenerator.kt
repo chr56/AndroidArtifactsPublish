@@ -8,6 +8,7 @@ import com.android.build.api.variant.BuiltArtifact
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
+import tools.release.Constants
 
 
 class NameGenerator(
@@ -20,8 +21,13 @@ class NameGenerator(
     internal fun generateApkName(artifact: BuiltArtifact): String =
         "${artifactName.get()}_${generate(artifact)}"
 
-    internal fun generateMappingName(): String =
-        "${artifactName.get()}_mapping_${generate(null)}"
+    internal fun generateNameFor(type: String): String =
+        when (type) {
+            Constants.ARTIFACT_AAR -> "${artifactName.get()}_${generate(null)}.aar"
+            Constants.ARTIFACT_MAPPING -> "${artifactName.get()}_mapping_${generate(null)}.txt"
+            Constants.ARTIFACT_BUNDLE -> "${artifactName.get()}_${generate(null)}.aab"
+            else -> "${artifactName.get()}.$type"
+        }
 
     private fun generate(artifact: BuiltArtifact? = null): String {
         return segments.get().mapNotNull {
