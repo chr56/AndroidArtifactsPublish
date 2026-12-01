@@ -9,12 +9,14 @@ import org.gradle.api.Project
 
 class AndroidArtifactsPublishPlugin : Plugin<Project> {
     override fun apply(target: Project) {
-        target.plugins.findPlugin(ANDROID_GRADLE_PLUGIN)
-            ?: throw RuntimeException("Application Android Gradle Plugin (com.android.application) not exists!")
+        target.plugins.findPlugin(ANDROID_GRADLE_PLUGIN_APP)
+            ?: target.plugins.findPlugin(ANDROID_GRADLE_PLUGIN_LIBRARY)
+            ?: throw RuntimeException("Android Gradle Plugin not found!")
         target.extensions.create(Constants.EXTENSION, AndroidArtifactsPublishExtension::class.java)
     }
 
     companion object {
-        private const val ANDROID_GRADLE_PLUGIN = "com.android.application"
+        private const val ANDROID_GRADLE_PLUGIN_APP = "com.android.application"
+        private const val ANDROID_GRADLE_PLUGIN_LIBRARY = "com.android.library"
     }
 }
